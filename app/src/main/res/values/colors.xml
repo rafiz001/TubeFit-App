@@ -1,0 +1,34 @@
+<resources>
+    <!-- M3 Expressive dark-scheme roles (brand red seed) -->
+    <color name="md_theme_primary">#FFB4AB</color>
+    <color name="md_theme_onPrimary">#690005</color>
+    <color name="md_theme_primaryContainer">#93000A</color>
+    <color name="md_theme_onPrimaryContainer">#FFDAD6</color>
+
+    <color name="md_theme_secondary">#FFB4AB</color>
+    <color name="md_theme_onSecondary">#690005</color>
+    <color name="md_theme_secondaryContainer">#93000A</color>
+    <color name="md_theme_onSecondaryContainer">#FFDAD6</color>
+
+    <color name="md_theme_tertiary">#FFBEA0</color>
+    <color name="md_theme_onTertiary">#5F2C00</color>
+    <color name="md_theme_tertiaryContainer">#874100</color>
+    <color name="md_theme_onTertiaryContainer">#FFDCC2</color>
+
+    <color name="md_theme_error">#FFB4AB</color>
+    <color name="md_theme_onError">#690005</color>
+    <color name="md_theme_errorContainer">#93000A</color>
+    <color name="md_theme_onErrorContainer">#FFDAD6</color>
+
+    <color name="md_theme_background">#171210</color>
+    <color name="md_theme_onBackground">#F3DED9</color>
+    <color name="md_theme_surface">#221C1A</color>
+    <color name="md_theme_onSurface">#F3DED9</color>
+    <color name="md_theme_surfaceVariant">#493D3B</color>
+    <color name="md_theme_onSurfaceVariant">#D8C2BE</color>
+    <color name="md_theme_outline">#A08C89</color>
+    <color name="md_theme_surfaceContainer">#2E2725</color>
+    <color name="md_theme_surfaceContainerHigh">#39312F</color>
+
+    <color name="black">#000000</color>
+</resources>
