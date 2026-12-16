@@ -14,6 +14,8 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.tubefit.app.databinding.FragmentSavedVideosBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,6 +28,13 @@ class SavedVideosFragment : Fragment() {
 
     private lateinit var adapter: SavedVideoAdapter
     private val dao by lazy { AppDatabase.get(requireContext()).savedVideoDao() }
+
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
+        val contents = result.contents?.trim().orEmpty()
+        if (contents.isNotEmpty()) {
+            saveVideoFromInput(contents, titleOverride = null, dialog = null)
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -78,40 +87,67 @@ class SavedVideosFragment : Fragment() {
             .setTitle(R.string.add_saved_video)
             .setView(fields)
             .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.scan_qr, null)
             .setPositiveButton(R.string.add, null)
             .create()
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val raw = linkInput.text?.toString()?.trim().orEmpty()
-                val videoId = YouTubeUtils.extractVideoId(raw)
-                if (videoId.isNullOrBlank()) {
-                    linkInput.error = getString(R.string.invalid_youtube_url)
-                    return@setOnClickListener
-                }
-
                 val title = titleInput.text?.toString()?.trim().orEmpty()
-                    .ifBlank { "Video $videoId" }
-                val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                button.isEnabled = false
-
-                viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(Dispatchers.IO) {
-                        dao.insert(
-                            SavedVideo(
-                                videoId = videoId,
-                                title = title,
-                                url = YouTubeUtils.canonicalVideoUrl(videoId)
-                            )
-                        )
-                    }
-                    if (!isAdded) return@launch
-                    Toast.makeText(requireContext(), R.string.video_saved, Toast.LENGTH_SHORT).show()
-                    dialog.dismiss()
-                }
+                saveVideoFromInput(raw, titleOverride = title, dialog = dialog)
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dialog.dismiss()
+                launchQrScanner()
             }
         }
         dialog.show()
+    }
+
+    private fun launchQrScanner() {
+        val options = ScanOptions().apply {
+            setCaptureActivity(PortraitCaptureActivity::class.java)
+            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            setPrompt(getString(R.string.scan_video_qr_prompt))
+            setBeepEnabled(true)
+            setCameraId(0)
+            setOrientationLocked(true)
+        }
+        qrScanLauncher.launch(options)
+    }
+
+    private fun saveVideoFromInput(raw: String, titleOverride: String?, dialog: AlertDialog?) {
+        val videoId = YouTubeUtils.extractVideoId(raw)
+        if (videoId.isNullOrBlank()) {
+            if (dialog != null) {
+                // Show inline error when dialog is present
+                // (The link field is the first EditText in the dialog view; safest to toast + keep dialog)
+                Toast.makeText(requireContext(), R.string.invalid_youtube_url, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(requireContext(), R.string.invalid_youtube_url, Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
+        val title = titleOverride?.trim().orEmpty().ifBlank { "Video $videoId" }
+        dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
+        dialog?.getButton(AlertDialog.BUTTON_NEUTRAL)?.isEnabled = false
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                dao.insert(
+                    SavedVideo(
+                        videoId = videoId,
+                        title = title,
+                        url = YouTubeUtils.canonicalVideoUrl(videoId)
+                    )
+                )
+            }
+            if (!isAdded) return@launch
+            Toast.makeText(requireContext(), R.string.video_saved, Toast.LENGTH_SHORT).show()
+            dialog?.dismiss()
+        }
     }
 
     private fun confirmDelete(video: SavedVideo) {

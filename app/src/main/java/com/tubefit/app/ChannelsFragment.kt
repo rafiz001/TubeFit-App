@@ -98,11 +98,12 @@ class ChannelsFragment : Fragment() {
 
     private fun launchQrScanner() {
         val options = ScanOptions().apply {
+            setCaptureActivity(PortraitCaptureActivity::class.java)
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
             setPrompt(getString(R.string.scan_channel_qr_prompt))
             setBeepEnabled(true)
             setCameraId(0)
-            setOrientationLocked(false)
+            setOrientationLocked(true)
         }
         qrScanLauncher.launch(options)
     }
