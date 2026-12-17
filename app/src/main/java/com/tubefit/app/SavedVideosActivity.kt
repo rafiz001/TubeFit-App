@@ -132,7 +132,7 @@ class SavedVideosActivity : AppCompatActivity() {
 
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
-                        dao.insertCategory(SavedVideoCategory(category))
+                        dao.insertCategory(Category(category))
                         dao.insert(
                             SavedVideo(
                                 videoId = videoId,
@@ -206,7 +206,7 @@ class SavedVideosActivity : AppCompatActivity() {
                     selected.ifBlank { SavedVideo.DEFAULT_CATEGORY }
                 }
                 lifecycleScope.launch(Dispatchers.IO) {
-                    dao.insertCategory(SavedVideoCategory(category))
+                    dao.insertCategory(Category(category))
                     dao.updateCategory(video.videoId, category)
                 }
             }

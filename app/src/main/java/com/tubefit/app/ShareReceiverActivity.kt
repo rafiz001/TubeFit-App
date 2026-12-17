@@ -30,7 +30,8 @@ class ShareReceiverActivity : AppCompatActivity() {
         val video = SavedVideo(
             videoId = videoId,
             title = title,
-            url = YouTubeUtils.canonicalVideoUrl(videoId)
+            url = YouTubeUtils.canonicalVideoUrl(videoId),
+            category = SavedVideo.DEFAULT_CATEGORY
         )
 
         lifecycleScope.launch {

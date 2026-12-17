@@ -15,7 +15,7 @@ interface ChannelDao {
 
     @Query(
         """
-        SELECT name FROM channel_categories
+        SELECT name FROM categories
         UNION
         SELECT category AS name FROM channels
         ORDER BY name COLLATE NOCASE ASC
@@ -27,7 +27,7 @@ interface ChannelDao {
     suspend fun insert(channel: Channel): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertCategory(category: ChannelCategory)
+    suspend fun insertCategory(category: Category)
 
     @Update
     suspend fun update(channel: Channel)

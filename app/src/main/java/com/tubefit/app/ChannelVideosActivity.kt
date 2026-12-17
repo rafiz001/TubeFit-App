@@ -41,7 +41,10 @@ class ChannelVideosActivity : AppCompatActivity() {
         binding.videoList.layoutManager = LinearLayoutManager(this)
         binding.videoList.adapter = adapter
 
-        binding.swipeRefresh.setOnRefreshListener { loadVideos() }
+        binding.swipeRefresh.setOnRefreshListener {
+            binding.swipeRefresh.isRefreshing = false
+            if (binding.progress.visibility != View.VISIBLE) loadVideos()
+        }
 
         if (channelId.isBlank()) {
             Toast.makeText(this, R.string.error_loading_feed, Toast.LENGTH_SHORT).show()

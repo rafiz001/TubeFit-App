@@ -58,6 +58,11 @@ class ChannelsFragment : Fragment() {
         binding.channelList.layoutManager = LinearLayoutManager(requireContext())
         binding.channelList.adapter = adapter
 
+        binding.swipeRefresh.setOnRefreshListener {
+            binding.swipeRefresh.isRefreshing = false
+            if (binding.progress.visibility != View.VISIBLE) syncFromSheet()
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             dao.observeAll().collect { channels ->
                 adapter.submitList(ChannelAdapter.buildItems(channels))
@@ -67,6 +72,32 @@ class ChannelsFragment : Fragment() {
         }
         viewLifecycleOwner.lifecycleScope.launch {
             dao.observeCategories().collect { categories = it }
+        }
+    }
+
+    private fun syncFromSheet() {
+        binding.progress.visibility = View.VISIBLE
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = try {
+                SheetSync.sync(requireContext())
+            } catch (e: Exception) {
+                SheetSync.SyncResult(0, 0, 0, listOf(e.message ?: "Sync failed"))
+            }
+            if (!isAdded) return@launch
+            binding.swipeRefresh.isRefreshing = false
+            binding.progress.visibility = View.GONE
+            val msg = if (result.errors.isEmpty()) {
+                getString(R.string.sync_complete, result.categories, result.channels, result.videos)
+            } else {
+                getString(
+                    R.string.sync_complete_with_errors,
+                    result.categories,
+                    result.channels,
+                    result.videos,
+                    result.errors.take(2).joinToString("; ")
+                )
+            }
+            Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -185,7 +216,7 @@ class ChannelsFragment : Fragment() {
             )
             val rowId = withContext(Dispatchers.IO) {
                 val d = dao
-                d.insertCategory(ChannelCategory(channel.category))
+                d.insertCategory(Category(channel.category))
                 d.insert(channel)
             }
             if (rowId == -1L) {
@@ -250,7 +281,7 @@ class ChannelsFragment : Fragment() {
                     selected.ifBlank { Channel.DEFAULT_CATEGORY }
                 }
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                    dao.insertCategory(ChannelCategory(category))
+                    dao.insertCategory(Category(category))
                     dao.updateCategory(channel.channelId, category)
                 }
             }

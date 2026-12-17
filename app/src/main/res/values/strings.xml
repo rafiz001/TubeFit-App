@@ -49,9 +49,27 @@
     <string name="change_category">Change category</string>
     <string name="save">Save</string>
     <string name="new_category">New category</string>
-    <string name="new_channel_category">New channel category</string>
-    <string name="new_saved_category">New saved-video category</string>
     <string name="category_name_hint">Category name</string>
     <string name="create">Create</string>
     <string name="category_created">Category created</string>
+
+    <string name="sheet_settings">Sheet source</string>
+    <string name="sheet_url_label">Google Sheet URL (or ID)</string>
+    <string name="sheet_url_hint">https://docs.google.com/spreadsheets/d/.../edit</string>
+    <string name="categories_gid_label">Categories tab gid</string>
+    <string name="categories_gid_hint">0</string>
+    <string name="channels_gid_label">Channels tab gid</string>
+    <string name="channels_gid_hint">532800483</string>
+    <string name="saved_videos_gid_label">Saved videos tab gid</string>
+    <string name="saved_videos_gid_hint">993636027</string>
+    <string name="sheet_settings_saved">Sheet settings saved</string>
+    <string name="sync_now">Sync from sheet</string>
+    <string name="syncing_sheet">Syncing…</string>
+    <string name="syncing_sheet_message">Fetching categories, channels, and saved videos from the sheet.</string>
+    <string name="sync_result_title">Sheet sync</string>
+    <string name="sync_complete">Synced. Categories: %1$d, new channels: %2$d, new videos: %3$d.</string>
+    <string name="sync_complete_with_errors">Synced. Categories: %1$d, new channels: %2$d, new videos: %3$d.
+
+Issues:
+%4$s</string>
 </resources>

@@ -3,6 +3,16 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/action_sync_sheet"
+        android:title="@string/sync_now"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_sheet_settings"
+        android:title="@string/sheet_settings"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_new_category"
         android:title="@string/new_category"
         app:showAsAction="never" />

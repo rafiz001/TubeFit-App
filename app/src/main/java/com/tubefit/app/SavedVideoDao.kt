@@ -15,7 +15,7 @@ interface SavedVideoDao {
 
     @Query(
         """
-        SELECT name FROM saved_video_categories
+        SELECT name FROM categories
         UNION
         SELECT category AS name FROM saved_videos
         ORDER BY name COLLATE NOCASE ASC
@@ -27,13 +27,16 @@ interface SavedVideoDao {
     suspend fun insert(video: SavedVideo): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertCategory(category: SavedVideoCategory)
+    suspend fun insertCategory(category: Category)
 
     @Update
     suspend fun update(video: SavedVideo)
 
     @Query("UPDATE saved_videos SET category = :category WHERE videoId = :videoId")
     suspend fun updateCategory(videoId: String, category: String)
+
+    @Query("UPDATE saved_videos SET title = :title WHERE videoId = :videoId")
+    suspend fun updateTitle(videoId: String, title: String)
 
     @Delete
     suspend fun delete(video: SavedVideo)

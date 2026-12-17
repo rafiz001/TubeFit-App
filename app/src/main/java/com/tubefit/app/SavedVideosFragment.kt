@@ -59,6 +59,11 @@ class SavedVideosFragment : Fragment() {
         binding.savedVideoList.layoutManager = LinearLayoutManager(requireContext())
         binding.savedVideoList.adapter = adapter
 
+        binding.swipeRefresh.setOnRefreshListener {
+            binding.swipeRefresh.isRefreshing = false
+            if (binding.progress.visibility != View.VISIBLE) syncFromSheet()
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             dao.observeAll().collect { videos ->
                 adapter.submitList(SavedVideoAdapter.buildItems(videos))
@@ -68,6 +73,32 @@ class SavedVideosFragment : Fragment() {
         }
         viewLifecycleOwner.lifecycleScope.launch {
             dao.observeCategories().collect { categories = it }
+        }
+    }
+
+    private fun syncFromSheet() {
+        binding.progress.visibility = View.VISIBLE
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = try {
+                SheetSync.sync(requireContext())
+            } catch (e: Exception) {
+                SheetSync.SyncResult(0, 0, 0, listOf(e.message ?: "Sync failed"))
+            }
+            if (!isAdded) return@launch
+            binding.swipeRefresh.isRefreshing = false
+            binding.progress.visibility = View.GONE
+            val msg = if (result.errors.isEmpty()) {
+                getString(R.string.sync_complete, result.categories, result.channels, result.videos)
+            } else {
+                getString(
+                    R.string.sync_complete_with_errors,
+                    result.categories,
+                    result.channels,
+                    result.videos,
+                    result.errors.take(2).joinToString("; ")
+                )
+            }
+            Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -172,7 +203,7 @@ class SavedVideosFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                dao.insertCategory(SavedVideoCategory(finalCategory))
+                dao.insertCategory(Category(finalCategory))
                 dao.insert(
                     SavedVideo(
                         videoId = videoId,
@@ -241,7 +272,7 @@ class SavedVideosFragment : Fragment() {
                     selected.ifBlank { SavedVideo.DEFAULT_CATEGORY }
                 }
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                    dao.insertCategory(SavedVideoCategory(category))
+                    dao.insertCategory(Category(category))
                     dao.updateCategory(video.videoId, category)
                 }
             }
