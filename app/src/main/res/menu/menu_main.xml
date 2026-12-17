@@ -3,9 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
-        android:id="@+id/action_saved_videos"
-        android:icon="@drawable/ic_smart_display"
-        android:title="@string/saved_videos"
-        app:showAsAction="ifRoom|withText" />
+        android:id="@+id/action_new_category"
+        android:title="@string/new_category"
+        app:showAsAction="never" />
 
 </menu>

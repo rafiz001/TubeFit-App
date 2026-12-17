@@ -40,4 +40,18 @@
     <string name="scan_qr">Scan QR</string>
     <string name="scan_channel_qr_prompt">Scan a channel QR code</string>
     <string name="scan_video_qr_prompt">Scan a video QR code</string>
+
+    <string name="category_label">Category</string>
+    <string name="new_category_hint">New category name (optional)</string>
+    <string name="new_category_option">+ New category…</string>
+    <string name="all_categories">All</string>
+    <string name="uncategorized">Uncategorized</string>
+    <string name="change_category">Change category</string>
+    <string name="save">Save</string>
+    <string name="new_category">New category</string>
+    <string name="new_channel_category">New channel category</string>
+    <string name="new_saved_category">New saved-video category</string>
+    <string name="category_name_hint">Category name</string>
+    <string name="create">Create</string>
+    <string name="category_created">Category created</string>
 </resources>

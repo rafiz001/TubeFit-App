@@ -5,7 +5,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
@@ -26,11 +30,12 @@ class ChannelsFragment : Fragment() {
 
     private lateinit var adapter: ChannelAdapter
     private val dao by lazy { AppDatabase.get(requireContext()).channelDao() }
+    private var categories: List<String> = emptyList()
 
     private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
         val contents = result.contents?.trim().orEmpty()
         if (contents.isNotEmpty()) {
-            addChannelFromInput(contents, dialog = null)
+            addChannelFromInput(contents, category = Channel.DEFAULT_CATEGORY, dialog = null)
         }
     }
 
@@ -47,17 +52,21 @@ class ChannelsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         adapter = ChannelAdapter(
             onClick = { channel -> openChannel(channel) },
-            onDelete = { channel -> confirmDelete(channel) }
+            onDelete = { channel -> confirmDelete(channel) },
+            onEditCategory = { channel -> showChangeCategoryDialog(channel) }
         )
         binding.channelList.layoutManager = LinearLayoutManager(requireContext())
         binding.channelList.adapter = adapter
 
         viewLifecycleOwner.lifecycleScope.launch {
             dao.observeAll().collect { channels ->
-                adapter.submitList(channels)
+                adapter.submitList(ChannelAdapter.buildItems(channels))
                 binding.emptyView.visibility =
                     if (channels.isEmpty()) View.VISIBLE else View.GONE
             }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            dao.observeCategories().collect { categories = it }
         }
     }
 
@@ -66,12 +75,46 @@ class ChannelsFragment : Fragment() {
         val input = EditText(ctx).apply {
             hint = getString(R.string.channel_hint)
             setSingleLine(true)
-            setPadding(48, 32, 48, 16)
+            setPadding(48, 24, 48, 16)
+        }
+        val categoryLabel = TextView(ctx).apply {
+            text = getString(R.string.category_label)
+            setPadding(48, 8, 48, 0)
+        }
+        val categorySpinner = Spinner(ctx).apply {
+            setPadding(24, 8, 24, 8)
+        }
+        val newCategoryInput = EditText(ctx).apply {
+            hint = getString(R.string.new_category_hint)
+            setSingleLine(true)
+            setPadding(48, 8, 48, 16)
+        }
+        val options = mutableListOf(Channel.DEFAULT_CATEGORY).apply {
+            addAll(categories.filter { !it.equals(Channel.DEFAULT_CATEGORY, ignoreCase = true) })
+            add(getString(R.string.new_category_option))
+        }
+        categorySpinner.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, options)
+
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 12, 0, 0)
+            addView(input)
+            addView(categoryLabel)
+            addView(categorySpinner)
+            addView(newCategoryInput)
+        }
+        newCategoryInput.visibility = View.GONE
+        categorySpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, position: Int, id: Long) {
+                val isNew = options[position] == getString(R.string.new_category_option)
+                newCategoryInput.visibility = if (isNew) View.VISIBLE else View.GONE
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
 
         val dialog = MaterialAlertDialogBuilder(ctx)
             .setTitle(R.string.add_channel)
-            .setView(input)
+            .setView(container)
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.scan_qr, null)
             .setPositiveButton(R.string.add, null)
@@ -84,9 +127,16 @@ class ChannelsFragment : Fragment() {
                     input.error = getString(R.string.channel_hint)
                     return@setOnClickListener
                 }
+                val selected = categorySpinner.selectedItem?.toString().orEmpty()
+                val category = if (selected == getString(R.string.new_category_option)) {
+                    newCategoryInput.text?.toString()?.trim().orEmpty()
+                        .ifBlank { Channel.DEFAULT_CATEGORY }
+                } else {
+                    selected.ifBlank { Channel.DEFAULT_CATEGORY }
+                }
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = false
-                addChannelFromInput(value, dialog)
+                addChannelFromInput(value, category, dialog)
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 dialog.dismiss()
@@ -108,7 +158,7 @@ class ChannelsFragment : Fragment() {
         qrScanLauncher.launch(options)
     }
 
-    private fun addChannelFromInput(input: String, dialog: AlertDialog?) {
+    private fun addChannelFromInput(input: String, category: String, dialog: AlertDialog?) {
         viewLifecycleOwner.lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
@@ -130,9 +180,14 @@ class ChannelsFragment : Fragment() {
             val channel = Channel(
                 channelId = channelId,
                 name = name,
-                url = "https://www.youtube.com/channel/$channelId"
+                url = "https://www.youtube.com/channel/$channelId",
+                category = category.ifBlank { Channel.DEFAULT_CATEGORY }
             )
-            val rowId = withContext(Dispatchers.IO) { dao.insert(channel) }
+            val rowId = withContext(Dispatchers.IO) {
+                val d = dao
+                d.insertCategory(ChannelCategory(channel.category))
+                d.insert(channel)
+            }
             if (rowId == -1L) {
                 Toast.makeText(requireContext(), R.string.channel_exists, Toast.LENGTH_SHORT).show()
             } else {
@@ -149,6 +204,55 @@ class ChannelsFragment : Fragment() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.remove) { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.delete(channel) }
+            }
+            .show()
+    }
+
+    private fun showChangeCategoryDialog(channel: Channel) {
+        val ctx = requireContext()
+        val categorySpinner = Spinner(ctx).apply { setPadding(24, 16, 24, 8) }
+        val newCategoryInput = EditText(ctx).apply {
+            hint = getString(R.string.new_category_hint)
+            setSingleLine(true)
+            setPadding(48, 8, 48, 16)
+        }
+        val options = mutableListOf(Channel.DEFAULT_CATEGORY).apply {
+            addAll(categories.filter { !it.equals(Channel.DEFAULT_CATEGORY, ignoreCase = true) })
+            add(getString(R.string.new_category_option))
+        }
+        categorySpinner.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, options)
+        val currentIndex = options.indexOfFirst { it.equals(channel.category, ignoreCase = true) }
+        if (currentIndex >= 0) categorySpinner.setSelection(currentIndex)
+        newCategoryInput.visibility = View.GONE
+        categorySpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, position: Int, id: Long) {
+                val isNew = options[position] == getString(R.string.new_category_option)
+                newCategoryInput.visibility = if (isNew) View.VISIBLE else View.GONE
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 12, 0, 0)
+            addView(categorySpinner)
+            addView(newCategoryInput)
+        }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.change_category)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val selected = categorySpinner.selectedItem?.toString().orEmpty()
+                val category = if (selected == getString(R.string.new_category_option)) {
+                    newCategoryInput.text?.toString()?.trim().orEmpty().ifBlank { Channel.DEFAULT_CATEGORY }
+                } else {
+                    selected.ifBlank { Channel.DEFAULT_CATEGORY }
+                }
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    dao.insertCategory(ChannelCategory(category))
+                    dao.updateCategory(channel.channelId, category)
+                }
             }
             .show()
     }

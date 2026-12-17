@@ -1,8 +1,17 @@
 package com.tubefit.app
 
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
+import android.widget.EditText
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tubefit.app.databinding.ActivityMainBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
@@ -47,6 +56,47 @@ class MainActivity : AppCompatActivity() {
                 else -> currentChannelsFragment()?.showAddDialog()
             }
         }
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_main, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_new_category -> {
+                showCreateCategoryDialog()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun showCreateCategoryDialog() {
+        val isChannel = activeTag == TAG_CHANNELS
+        val input = EditText(this).apply {
+            hint = getString(R.string.category_name_hint)
+            setSingleLine(true)
+            setPadding(48, 32, 48, 16)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (isChannel) R.string.new_channel_category else R.string.new_saved_category)
+            .setView(input)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.create) { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                if (name.isBlank()) return@setPositiveButton
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        val db = AppDatabase.get(this@MainActivity)
+                        if (isChannel) db.channelDao().insertCategory(ChannelCategory(name))
+                        else db.savedVideoDao().insertCategory(SavedVideoCategory(name))
+                    }
+                    Toast.makeText(this@MainActivity, R.string.category_created, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
