@@ -12,9 +12,4 @@
         android:title="@string/sheet_settings"
         app:showAsAction="never" />
 
-    <item
-        android:id="@+id/action_new_category"
-        android:title="@string/new_category"
-        app:showAsAction="never" />
-
 </menu>

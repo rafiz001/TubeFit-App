@@ -30,8 +30,9 @@
         <item name="colorSurfaceContainer">@color/md_theme_surfaceContainer</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_surfaceContainerHigh</item>
 
-        <item name="android:statusBarColor">@color/md_theme_background</item>
-        <item name="android:navigationBarColor">@color/md_theme_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
     <style name="Theme.TubeFit.Player" parent="Theme.Material3Expressive.Dark.NoActionBar">
@@ -40,7 +41,8 @@
         <item name="android:colorBackground">@color/black</item>
         <item name="colorSurface">@color/black</item>
         <item name="colorOnSurface">@android:color/white</item>
-        <item name="android:statusBarColor">@color/black</item>
-        <item name="android:navigationBarColor">@color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

@@ -19,11 +19,14 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.SeekBar
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updatePadding
 import com.tubefit.app.databinding.ActivityPlayerBinding
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -55,6 +58,7 @@ class PlayerActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -65,6 +69,7 @@ class PlayerActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        applyInsets()
 
         videoId = resolveVideoIdFromIntent(intent).orEmpty()
         val title = intent.getStringExtra(EXTRA_VIDEO_TITLE).orEmpty()
@@ -205,6 +210,16 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
+    private fun applyInsets() {
+        val initialTop = binding.toolbar.paddingTop
+        ViewCompat.setOnApplyWindowInsetsListener(binding.toolbar) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.updatePadding(top = initialTop + bars.top)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+    }
+
     private fun setupControls() {
         binding.btnToggleControls.setOnClickListener {
             toggleControlBar()

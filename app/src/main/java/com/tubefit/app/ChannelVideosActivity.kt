@@ -4,7 +4,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.tubefit.app.databinding.ActivityChannelVideosBinding
@@ -25,6 +29,7 @@ class ChannelVideosActivity : AppCompatActivity() {
     private var channelName: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityChannelVideosBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -36,6 +41,7 @@ class ChannelVideosActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = channelName.ifBlank { getString(R.string.recent_videos) }
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        applyInsets()
 
         adapter = VideoAdapter { video -> openPlayer(video) }
         binding.videoList.layoutManager = LinearLayoutManager(this)
@@ -55,6 +61,16 @@ class ChannelVideosActivity : AppCompatActivity() {
         loadVideos()
     }
 
+    private fun applyInsets() {
+        val initialTop = binding.toolbar.paddingTop
+        ViewCompat.setOnApplyWindowInsetsListener(binding.toolbar) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.updatePadding(top = initialTop + bars.top)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+    }
+
     private fun loadVideos() {
         binding.emptyView.visibility = View.GONE
         if (!binding.swipeRefresh.isRefreshing) binding.progress.visibility = View.VISIBLE
@@ -71,10 +87,6 @@ class ChannelVideosActivity : AppCompatActivity() {
             binding.swipeRefresh.isRefreshing = false
             adapter.submitList(videos)
             binding.emptyView.visibility = if (videos.isEmpty()) View.VISIBLE else View.GONE
-            if (videos.isEmpty()) {
-                // Only toast if it looks like an actual failure (no cached items) - keep simple
-                // Avoid spamming; the empty view already communicates.
-            }
         }
     }
 

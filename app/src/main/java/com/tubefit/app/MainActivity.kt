@@ -3,22 +3,34 @@ package com.tubefit.app
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.tubefit.app.databinding.ActivityMainBinding
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private var activeTag: String = TAG_CHANNELS
+    private var activeTag: String = TAG_SAVED
+
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
+        val contents = result.contents?.trim().orEmpty()
+        if (contents.isNotEmpty()) {
+            applyScannedSheetUrl(contents)
+        }
+    }
 
     companion object {
         private const val TAG_CHANNELS = "channels"
@@ -27,12 +39,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
+        applyInsets()
 
-        activeTag = savedInstanceState?.getString(STATE_ACTIVE_TAG) ?: TAG_CHANNELS
+        activeTag = savedInstanceState?.getString(STATE_ACTIVE_TAG) ?: TAG_SAVED
         setupFragments(activeTag)
         syncUiFor(activeTag)
 
@@ -51,13 +65,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.bottomNav.setOnItemReselectedListener { /* no-op */ }
-
-        binding.fabAdd.setOnClickListener {
-            when (activeTag) {
-                TAG_SAVED -> currentSavedFragment()?.showAddDialog()
-                else -> currentChannelsFragment()?.showAddDialog()
-            }
-        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -67,10 +74,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
-            R.id.action_new_category -> {
-                showCreateCategoryDialog()
-                true
-            }
             R.id.action_sync_sheet -> {
                 syncFromSheet()
                 true
@@ -83,113 +86,82 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showCreateCategoryDialog() {
-        val input = EditText(this).apply {
-            hint = getString(R.string.category_name_hint)
-            setSingleLine(true)
-            setPadding(48, 32, 48, 16)
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.new_category)
-            .setView(input)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.create) { _, _ ->
-                val name = input.text?.toString()?.trim().orEmpty()
-                if (name.isBlank()) return@setPositiveButton
-                lifecycleScope.launch {
-                    withContext(Dispatchers.IO) {
-                        AppDatabase.get(this@MainActivity).categoryDao().insert(Category(name))
-                    }
-                    Toast.makeText(this@MainActivity, R.string.category_created, Toast.LENGTH_SHORT).show()
-                }
-            }
-            .show()
-    }
-
     private fun showSheetSettingsDialog() {
         val cfg = SheetConfig.load(this)
 
         val urlInput = EditText(this).apply {
             hint = getString(R.string.sheet_url_hint)
             setSingleLine(true)
-            setText(SheetConfig.DEFAULT_SHEET_URL.replace(SheetConfig.DEFAULT_SHEET_ID, cfg.sheetId))
+            setText(cfg.sheetUrl())
             setPadding(48, 24, 48, 16)
         }
-        val categoriesGidInput = EditText(this).apply {
-            hint = getString(R.string.categories_gid_hint)
-            setSingleLine(true)
-            setText(cfg.categoriesGid)
-            setPadding(48, 8, 48, 8)
-        }
-        val channelsGidInput = EditText(this).apply {
-            hint = getString(R.string.channels_gid_hint)
-            setSingleLine(true)
-            setText(cfg.channelsGid)
-            setPadding(48, 8, 48, 8)
-        }
-        val savedGidInput = EditText(this).apply {
-            hint = getString(R.string.saved_videos_gid_hint)
-            setSingleLine(true)
-            setText(cfg.savedVideosGid)
-            setPadding(48, 8, 48, 16)
-        }
 
-        fun label(textRes: Int) = TextView(this).apply {
-            setText(textRes)
-            setPadding(48, 8, 48, 0)
+        val note = TextView(this).apply {
+            setText(R.string.sheet_sync_only_note)
+            setPadding(48, 8, 48, 8)
         }
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 12, 0, 0)
-            addView(label(R.string.sheet_url_label))
+            addView(note)
             addView(urlInput)
-            addView(label(R.string.categories_gid_label))
-            addView(categoriesGidInput)
-            addView(label(R.string.channels_gid_label))
-            addView(channelsGidInput)
-            addView(label(R.string.saved_videos_gid_label))
-            addView(savedGidInput)
         }
 
-        MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.sheet_settings)
             .setView(container)
             .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.scan_qr, null)
             .setPositiveButton(R.string.save) { _, _ ->
                 val url = urlInput.text?.toString()?.trim().orEmpty()
                 val sheetId = SheetConfig.extractSheetId(url) ?: cfg.sheetId
-                val categoriesGid = categoriesGidInput.text?.toString()?.trim().orEmpty().ifBlank { SheetConfig.DEFAULT_CATEGORIES_GID }
-                val channelsGid = channelsGidInput.text?.toString()?.trim().orEmpty().ifBlank { SheetConfig.DEFAULT_CHANNELS_GID }
-                val savedGid = savedGidInput.text?.toString()?.trim().orEmpty().ifBlank { SheetConfig.DEFAULT_SAVED_VIDEOS_GID }
-                // If user pasted a full URL with gid and left category gid default-like, prefer extracted gid for categories only when it makes sense.
-                val urlGid = SheetConfig.extractGid(url)
-                val finalCategoriesGid = if (categoriesGidInput.text.isNullOrBlank() && urlGid != null) urlGid else categoriesGid
-                SheetConfig.save(
-                    this,
-                    SheetConfig(
-                        sheetId = sheetId,
-                        categoriesGid = finalCategoriesGid,
-                        channelsGid = channelsGid,
-                        savedVideosGid = savedGid
-                    )
-                )
+                SheetConfig.save(this, SheetConfig(sheetId = sheetId))
                 Toast.makeText(this, R.string.sheet_settings_saved, Toast.LENGTH_SHORT).show()
             }
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dialog.dismiss()
+                launchQrScanner()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun launchQrScanner() {
+        val options = ScanOptions().apply {
+            setCaptureActivity(PortraitCaptureActivity::class.java)
+            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            setPrompt(getString(R.string.scan_sheet_qr_prompt))
+            setBeepEnabled(true)
+            setCameraId(0)
+            setOrientationLocked(true)
+        }
+        qrScanLauncher.launch(options)
+    }
+
+    private fun applyScannedSheetUrl(contents: String) {
+        val sheetId = SheetConfig.extractSheetId(contents)
+        if (sheetId.isNullOrBlank()) {
+            Toast.makeText(this, R.string.invalid_sheet_qr, Toast.LENGTH_LONG).show()
+            return
+        }
+        SheetConfig.save(this, SheetConfig(sheetId = sheetId))
+        Toast.makeText(this, R.string.sheet_settings_saved, Toast.LENGTH_SHORT).show()
+        syncFromSheet()
     }
 
     private fun syncFromSheet() {
-        binding.progress.visibility = android.view.View.VISIBLE
-        binding.fabAdd.isEnabled = false
+        binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
             val result = try {
                 SheetSync.sync(this@MainActivity)
             } catch (e: Exception) {
                 SheetSync.SyncResult(0, 0, 0, listOf(e.message ?: "Sync failed"))
             }
-            binding.progress.visibility = android.view.View.GONE
-            binding.fabAdd.isEnabled = true
+            binding.progress.visibility = View.GONE
             val message = if (result.errors.isEmpty()) {
                 getString(R.string.sync_complete, result.categories, result.channels, result.videos)
             } else {
@@ -208,6 +180,22 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_ACTIVE_TAG, activeTag)
+    }
+
+    private fun applyInsets() {
+        val initialAppBarPaddingTop = binding.appBar.paddingTop
+        val initialBottomNavPaddingBottom = binding.bottomNav.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.appBar) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.updatePadding(top = initialAppBarPaddingTop + bars.top)
+            insets
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.updatePadding(bottom = initialBottomNavPaddingBottom + bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
     }
 
     private fun setupFragments(initialTag: String) {
@@ -249,16 +237,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncUiFor(tag: String) {
-        when (tag) {
-            TAG_SAVED -> {
-                binding.toolbar.title = getString(R.string.saved_videos)
-                binding.fabAdd.contentDescription = getString(R.string.add_saved_video)
-            }
-            else -> {
-                binding.toolbar.title = getString(R.string.app_name)
-                binding.fabAdd.contentDescription = getString(R.string.add_channel)
-            }
-        }
+        binding.toolbar.title = getString(R.string.app_name)
     }
 
     private fun currentChannelsFragment(): ChannelsFragment? =
